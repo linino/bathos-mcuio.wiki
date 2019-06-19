@@ -2,9 +2,7 @@ This page gives an overview of the most important bathos features.
 
 # Events
 
-This version of bathos is based on events and callbacks (or event handlers). This very common among
-simple operating systems designed for low end CPUs. The peculiar thing about bathos is that events are assigned their handler(s) at build time rather than runtime. So in practice there's a table storing information about events and their handlers, but such table lives in flash rather than RAM, which is a very precious resource on small microcontrollers. Another maybe interesting feature is that such table is
-built automatically. A user just needs to declare an event and its handler(s) like this:
+This version of bathos is based on events and callbacks (or event handlers). This is a very common solution among simple operating systems designed for low end CPUs. The peculiar thing about bathos is that events are assigned their handler(s) at build time rather than runtime. So in practice there's a table storing information about events and their handlers, but such table lives in flash rather than RAM, which is a very precious resource on small microcontrollers. Another maybe interesting feature is that such table is built automatically. A user just needs to declare an event and its handler(s) like this:
 
     /* Event declaration */
     declare_event(foo);
@@ -23,8 +21,8 @@ Then at runtime the event can be triggered like this:
     trigger_event(&event_name(foo), event_data);
 
 Pointers to events to be delivered are stored in a circular buffer in RAM. Handlers (yes you
-can have multiple handlers in different files of your project) for a given event are invoked on next
-main loop, so they never run in interrupt context.
+can have multiple handlers for the same event in different files of your project) for a given event
+are invoked on next main loop, so they never run in interrupt context.
 
 
 # Interrupt events and interrupt management
@@ -40,7 +38,7 @@ more or less as follows:
 events. Every time a pending event is found, the relevant handler is called. After that, the associated
 irq line is unmasked again.
 
-Here's how this thing works for the ARM (cortex-m) architecture: `arch-arm/cpu-cortex-m` contains the
+Here's how this things work for the ARM (cortex-m) architecture: `arch-arm/cpu-cortex-m` contains the
 vector table and the irq handler for all interrupts:
 
     static inline int __get_vector(void)
@@ -195,3 +193,4 @@ So, for instance:
     }
     pipe_remap_input_ready_event(p, foo_input_data_ready);
     ....
+
