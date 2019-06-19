@@ -1,3 +1,5 @@
+This page gives an overview of the most important bathos features.
+
 # Events
 
 This version of bathos is based on events and callbacks (or event handlers). This very common among
