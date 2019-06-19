@@ -139,9 +139,59 @@ they have now been implemented using events.
 The concept of pipe has been introduced in the new Bathos. A pipe is the interface through which a user
 can access an I/O device such as a serial port for instance. The following API is available for pipes:
 
+    /* @n is the name of the device we want to access through a pipe */
     struct bathos_pipe *pipe_open(const char *n, int mode, void *data);
     int pipe_close(struct bathos_pipe *);
     int pipe_read(struct bathos_pipe *, char *buf, int len);
     int pipe_write(struct bathos_pipe *, const char *buf, int len);
     int pipe_ioctl(struct bathos_pipe *, struct bathos_ioctl_data *data);
 
+These are similar to file related calls under Unix, even though there are some differences:
+
+1. `pipe_open()` does not return a file descriptor, but a pointer to a pipe structure.
+2. There are no blocking calls in bathos, so `pipe_read()` and `pipe_write()` return error in bathos if
+no data or space is available within the device's buffer(s).
+
+To avoid tasks continuously polling for data, some events have been introduced for pipes:
+
+1. `input_ready`: this event is triggered when something can be written into the pipe.
+2. `output_ready`: similarly, this is triggered when there's some free space in the pipe.
+
+Since we could have several pipes in a single bathos based program, we want to have different
+input/output ready events for each pipe (to avoid all ready handlers be called when only
+a specific pipe is actually ready), calls are provided to remap ready events:
+
+    static inline void pipe_remap_input_ready_event(struct bathos_pipe *pipe,
+						    const struct event * PROGMEM e)
+    {
+           ....
+    }
+    static inline void pipe_remap_output_ready_event(struct bathos_pipe *pipe,
+						 const struct event * PROGMEM e)
+    {
+          ....
+    } 
+
+So, for instance:
+
+    declare_event(foo_input_data_ready);
+
+
+    static void foo_input_data_ready_handler(struct event_handler_data *d)
+    {
+        struct bathos pipe *p = d->data;
+        char buf[16];
+        int stat;        
+
+        stat = pipe_read(p, buf, sizeof(buf));
+        /* Do something with buf here */
+    }
+
+
+    /* Open a pipe for input */
+    p = pipe_open("some_devices_name", BATHOS_MODE_INPUT, data);
+    if (!p) {
+         /* Handle error here */
+    }
+    pipe_remap_input_ready_event(p, foo_input_data_ready);
+    ....
