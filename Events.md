@@ -25,7 +25,7 @@ can have multiple handlers in different files of your project) for a given event
 main loop, so they never run in interrupt context.
 
 
-# Interrupt management
+# Interrupt events and interrupt management
 
 Another feature is that almost all architectures can manage interrupts in a "threaded" fashion. This
 means that interrupt handlers run in main loop context, with interrupts enabled. To do this, a new class
@@ -33,10 +33,35 @@ of events (called "interrupt events") has been introduced. Interrupt events diff
 because their occurrence is stored in a bitmask rather than a circular buffer. Interrupt handling happens
 more or less as follows:
 
-1. The default low level interrupt handler (whose address is stored in the cpu's vector table) only triggers an interrupt event (i.e. sets a bit in a bitmask) and masks out the relevant irq line, so that the os takes note that an interrupt is pending, but the cpu can go
-on processing. Note that the user can specify a custom low level handler which will be called in interrupt
-context instead of the default one, which will 
+1. The very low level interrupt handler (whose address is stored in the cpu's vector table) only triggers an interrupt event (i.e. sets a bit in a bitmask) and masks out the relevant irq line, so that the os takes note that an interrupt is pending, but the cpu can go on processing. Note that the user can specify a custom low level handler to be called at this stage, without doing irq masking and deferring the actual handling.
 2. The next time we enter the os main loop, the bitmask is examined to check for pending interrupt
 events. Every time a pending event is found, the relevant handler is called. After that, the associated
 irq line is unmasked again.
+
+Here's how this thing works for the ARM (cortex-m) architecture: `arch-arm/cpu-cortex-m` contains the
+vector table and the irq handler for all interrupts:
+
+    static inline int __get_vector(void)
+    {
+        int vector;
+
+        asm("mrs %[out], ipsr" : [out] "=r"(vector) : : );
+        return vector & 0xff;
+    }
+    ....
+    static void default_irq_handler(void)
+    {
+         trigger_interrupt_event(VECTOR_TO_IRQNO(__get_vector()));
+    }
+    ....
+    bathos_irq_handler vec_table[] VECTORS = {
+        [0] = STACK_ADDR,
+        [1] = _romboot_start,
+        [2] = bathos_nmi_handler,
+        [3] = _hard_fault_handler,
+        [4 ... 14] = dummy_exc_handler,
+        [15] = default_systick_handler,
+        /* Irq */
+        [16 ... 16 + CONFIG_NR_INTERRUPTS - 1] = default_irq_handler,
+    };
 
