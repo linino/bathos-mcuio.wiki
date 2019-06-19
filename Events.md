@@ -65,3 +65,81 @@ vector table and the irq handler for all interrupts:
         [16 ... 16 + CONFIG_NR_INTERRUPTS - 1] = default_irq_handler,
     };
 
+Now, this is the only part which is strictly arch dependent. `trigger_interrupt_event()` does irq masking
+via regular bathos calls (`bathos_mask_ack_irq()` / `bathos_unmask_irq()`).
+Actually, interrupt events have default handlers both for the "low level" version (the one which is called in interrupt context) and for the "high level" version (the one which is called in a deferred fashion and in main context). They live in a file named `interrupt_vector.c`:
+
+    /* Dummy interrupt event handlers and relevant data, can be overridden */
+    void  __attribute__((weak, section(".default_hl_handlers")))
+    ISR_NAME(struct event_handler_data *d)
+    {
+    }
+
+    void __attribute__((weak, section(".default_ll_handlers")))
+    LL_ISR_NAME(struct event_handler_data *d)
+    {
+    }
+
+Such handlers are weak, so the user can override them and declare the real irq handlers like this,
+for instance (machine kl25z):
+
+    #define IRQ_PORTA             30
+    #define IRQ_PORTD             31
+
+    void bathos_int_handler_name(IRQ_PORTA)(struct event_handler_data *d)
+    {
+        _gpio_irq_handler(PORTA);
+    }
+
+    void bathos_int_handler_name(IRQ_PORTD)(struct event_handler_data *d)
+    {
+         _gpio_irq_handler(PORTD);
+    }
+
+Where `bathos_int_handler_name()` is a macro expanding into the right symbol name for a given irq
+number.
+Note that the user can declare her custom irq handlers without having to relocate the vector table (which
+is not always possible) or patching a vector table by hand.
+
+# Tasks
+
+Tasks have always been part of Bathos. Basically a task consists of a function which is
+called with a given period. For instance:
+
+    /* This is called with the specified period */
+    static void *foo_periodic(void *arg)
+    {
+        return arg;
+    }
+
+    static int foo_init(void *arg)
+    {
+        /* put init code here */
+    }     
+
+    static struct bathos_task __task t_wifi = {
+        .name = "foo", .period = 5 * HZ,
+        .job = foo_periodic,
+        .arg = NULL,
+        .init = foo_init,
+        .release = 3 *HZ,
+    };
+
+In the example above, `foo_init()` is called at boot time. After 3 seconds from boot, calls to `foo_periodic()` are started (every 5 seconds). Note that the `void *` returned by `foo_periodic()` is
+passed to `foo_periodic()` as its argument the next time it is called.
+
+From the user's perspective, tasks haven't changed with respect to the original bathos, even though
+they have now been implemented using events.
+
+
+# Pipes and devices
+
+The concept of pipe has been introduced in the new Bathos. A pipe is the interface through which a user
+can access an I/O device such as a serial port for instance. The following API is available for pipes:
+
+    struct bathos_pipe *pipe_open(const char *n, int mode, void *data);
+    int pipe_close(struct bathos_pipe *);
+    int pipe_read(struct bathos_pipe *, char *buf, int len);
+    int pipe_write(struct bathos_pipe *, const char *buf, int len);
+    int pipe_ioctl(struct bathos_pipe *, struct bathos_ioctl_data *data);
+
