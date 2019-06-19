@@ -194,3 +194,41 @@ So, for instance:
     pipe_remap_input_ready_event(p, foo_input_data_ready);
     ....
 
+
+
+# Dynamic memory allocation
+
+Dynamic allocation is usually not allowed in deep embedded systems both because
+it can lead to memory fragmentation and because bugs in an application can
+possibly result in memory leaks and long term memory starvation.
+
+Our modified bathos, though, features an allocator based on the so called
+"buddy system" algorithm. Such algorithm wastes some memory, but avoids
+fragmentation, and that's the reason why it was chosen. Please have a look
+at the linux kernel sources, file `mm/page_alloc.c` for more details.
+As a matter of fact, the bathos allocator was derived from the Linux
+kernel code, although largely simplified.
+
+The following API is provided for dynamic memory allocation:
+
+    void *bathos_alloc_buffer(int size);
+    void bathos_free_buffer(void *addr, int size);
+
+Note that the free function needs the size of the buffer, which is not saved
+anywhere inside the allocator (users must remember each allocation's size,
+which should be acceptable for a very simple system).
+
+# Reference counted buffer descriptors.
+
+We often deal with buffers made of non contiguous bits and pieces (network
+packets and their headers for instance). Furthermore, we want to setup a
+reference counting mechanism, so that dynamic buffers' allocation can be
+simplified. Those were the requirements behind the buffer descriptor API
+(see `include/bathos/buffer.h`).
+
+
+# Atomic operations
+
+
+# Lists
+
