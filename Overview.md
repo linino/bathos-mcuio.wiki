@@ -227,8 +227,15 @@ simplified. Those were the requirements behind the buffer descriptor API
 (see `include/bathos/buffer.h`).
 
 
-# Atomic operations
+# Operations on buffers.
 
+# Buffers queues.
 
-# Lists
+# Pipes in async mode.
+
+# Atomic operations.
+
+# Lists.
+
+# Unix implementation details.
 
